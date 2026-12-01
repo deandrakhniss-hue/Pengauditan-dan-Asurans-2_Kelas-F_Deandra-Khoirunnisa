@@ -1,0 +1,698 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Buku 3D Interaktif: Audit Siklus Penjualan PT NCM</title>
+  <style>
+    :root {
+      --bg-desk: #1e1b18;
+      --paper-base: #fdfbf7;
+      --paper-shadow: #e5ded3;
+      --ink: #2b2b2b;
+      --ink-muted: #64748b;
+      --leather: #451a03;
+      --gold: #d97706;
+      --accent-blue: #0284c7;
+      --accent-red: #dc2626;
+      --accent-green: #16a34a;
+      --sticky-yellow: #fef08a;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: radial-gradient(circle at center, #2e2620 0%, #120f0d 100%);
+      color: var(--ink);
+      font-family: 'Georgia', 'Palatino', serif;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      overflow-x: hidden;
+      perspective: 1800px;
+    }
+
+    /* Top Control Bar */
+    .top-controls {
+      position: fixed;
+      top: 15px;
+      display: flex;
+      gap: 12px;
+      z-index: 1000;
+      background: rgba(18, 15, 13, 0.85);
+      backdrop-filter: blur(8px);
+      padding: 8px 18px;
+      border-radius: 999px;
+      border: 1px solid #443730;
+      box-shadow: 0 4px 15px rgba(0,0,0,0.5);
+    }
+    .ctrl-btn {
+      background: #2b211b;
+      color: #f5eedc;
+      border: 1px solid #634832;
+      padding: 6px 14px;
+      border-radius: 999px;
+      font-size: 0.78rem;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      transition: all 0.2s;
+    }
+    .ctrl-btn:hover { background: #4a3425; border-color: var(--gold); }
+    .ctrl-btn.active { background: var(--gold); color: #000; font-weight: bold; }
+
+    /* 3D Book Stage */
+    .book-stage {
+      position: relative;
+      width: 960px;
+      height: 600px;
+      transform-style: preserve-3d;
+      transition: transform 0.6s cubic-bezier(0.2, 0.8, 0.2, 1);
+      box-shadow: 0 30px 60px rgba(0,0,0,0.7), 0 10px 20px rgba(0,0,0,0.5);
+      border-radius: 12px;
+    }
+
+    /* Leather Book Cover Behind */
+    .book-cover-back {
+      position: absolute;
+      inset: -14px -16px -14px -16px;
+      background: linear-gradient(135deg, #3b1604 0%, #1e0b02 100%);
+      border-radius: 14px;
+      box-shadow: inset 0 0 15px rgba(0,0,0,0.8), 0 20px 40px rgba(0,0,0,0.8);
+      z-index: 0;
+    }
+    .book-spine-crease {
+      position: absolute;
+      left: 50%;
+      top: 0;
+      bottom: 0;
+      width: 36px;
+      transform: translateX(-50%);
+      background: linear-gradient(to right, rgba(0,0,0,0.3), rgba(0,0,0,0.05) 50%, rgba(0,0,0,0.3));
+      z-index: 50;
+      pointer-events: none;
+    }
+
+    /* Book Page Spread */
+    .spread {
+      position: absolute;
+      inset: 0;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      background: var(--paper-base);
+      border-radius: 8px;
+      overflow: hidden;
+      transform-origin: left center;
+      transition: opacity 0.4s;
+      z-index: 10;
+      box-shadow: inset 0 0 30px rgba(0,0,0,0.06);
+    }
+    .spread.hidden {
+      display: none;
+    }
+
+    /* Left & Right Pages */
+    .page {
+      padding: 36px 40px;
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      height: 100%;
+      background: radial-gradient(circle at 50% 50%, #ffffff 0%, var(--paper-base) 100%);
+    }
+    .page-left {
+      border-right: 1px solid #e0d6c5;
+      box-shadow: inset -15px 0 25px rgba(0,0,0,0.03);
+    }
+    .page-right {
+      box-shadow: inset 15px 0 25px rgba(0,0,0,0.03);
+    }
+
+    /* Typography */
+    .chapter-tag {
+      font-size: 0.72rem;
+      text-transform: uppercase;
+      letter-spacing: 0.12em;
+      color: var(--gold);
+      font-weight: 700;
+      margin-bottom: 6px;
+    }
+    h2 {
+      font-size: 1.45rem;
+      color: #1a1512;
+      line-height: 1.25;
+      margin-bottom: 14px;
+      font-weight: 800;
+    }
+    p {
+      font-size: 0.88rem;
+      line-height: 1.6;
+      color: #334155;
+      margin-bottom: 12px;
+    }
+
+    /* Sticky Note in Margin */
+    .sticky-note {
+      background: var(--sticky-yellow);
+      padding: 12px 14px;
+      border-radius: 2px;
+      box-shadow: 2px 4px 10px rgba(0,0,0,0.1);
+      transform: rotate(-1.5deg);
+      border-left: 4px solid #eab308;
+      font-size: 0.8rem;
+      line-height: 1.45;
+      color: #713f12;
+      margin-top: auto;
+    }
+    .sticky-note strong { display: block; margin-bottom: 4px; }
+
+    /* Pop-Up Models Container (3D Layer) */
+    .popup-container {
+      flex: 1;
+      position: relative;
+      background: #faf6ee;
+      border: 1px dashed #d1c7b7;
+      border-radius: 8px;
+      padding: 18px;
+      display: flex;
+      flex-direction: column;
+      transform-style: preserve-3d;
+      perspective: 800px;
+      overflow: hidden;
+    }
+
+    /* 3D Cardboard Pop-out */
+    .popup-cardboard {
+      background: #fff;
+      border: 2px solid #854d0e;
+      border-radius: 6px;
+      padding: 14px;
+      box-shadow: 0 12px 24px rgba(0,0,0,0.15), 0 4px 6px rgba(0,0,0,0.1);
+      transform: rotateX(8deg) translateZ(20px);
+      transition: transform 0.3s;
+      margin-bottom: 12px;
+    }
+    .popup-cardboard:hover {
+      transform: rotateX(0deg) translateZ(35px) scale(1.02);
+    }
+
+    /* Flap Reveal Mechanism (Predict then Reveal) */
+    .flap-component {
+      background: #f1ebd9;
+      border: 1px solid #c4b59f;
+      border-radius: 6px;
+      overflow: hidden;
+      margin-top: 10px;
+    }
+    .flap-header {
+      background: #e2d7c0;
+      padding: 8px 12px;
+      font-size: 0.78rem;
+      font-weight: bold;
+      color: #451a03;
+      cursor: pointer;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      user-select: none;
+    }
+    .flap-content {
+      padding: 12px;
+      font-size: 0.8rem;
+      background: #fff;
+      display: none;
+      line-height: 1.5;
+      color: #1e293b;
+      border-top: 1px dashed #c4b59f;
+    }
+    .flap-component.open .flap-content { display: block; }
+    .flap-component.open .flap-arrow { transform: rotate(180deg); }
+
+    /* Interactive Sliders & Inputs */
+    .input-group {
+      margin-bottom: 10px;
+    }
+    .input-group label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.78rem;
+      font-weight: bold;
+      color: #475569;
+      margin-bottom: 4px;
+    }
+    input[type=range] {
+      width: 100%;
+      accent-color: var(--gold);
+    }
+
+    /* Interactive Output Pill */
+    .metric-pill {
+      background: #0f172a;
+      color: #f8fafc;
+      padding: 8px 12px;
+      border-radius: 6px;
+      font-family: monospace;
+      font-size: 0.82rem;
+      display: flex;
+      justify-content: space-between;
+      margin-top: 6px;
+    }
+
+    /* Navigation Arrows at Page Corners */
+    .page-nav {
+      position: absolute;
+      bottom: 16px;
+      font-size: 0.75rem;
+      font-weight: bold;
+      color: var(--ink-muted);
+      cursor: pointer;
+      padding: 4px 8px;
+      border-radius: 4px;
+      transition: all 0.2s;
+      user-select: none;
+    }
+    .page-nav:hover { color: var(--gold); background: rgba(0,0,0,0.04); }
+    .page-nav-left { left: 40px; }
+    .page-nav-right { right: 40px; }
+
+    /* Teacher Mode / Zoomed View */
+    body.teacher-mode .book-stage {
+      transform: scale(1.15) translateY(10px);
+    }
+    body.teacher-mode .page-left {
+      opacity: 0.35;
+      filter: grayscale(0.5);
+    }
+    body.teacher-mode .page-right {
+      box-shadow: 0 0 30px rgba(217, 119, 6, 0.3);
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Top Control Bar -->
+  <div class="top-controls">
+    <button class="ctrl-btn" onclick="turnPrev()">◀ Halaman Sebelumnya</button>
+    <span id="page-indicator" style="color: #cbd5e1; font-size: 0.8rem; font-weight: bold; align-self: center;">Bab 1 / 4</span>
+    <button class="ctrl-btn" onclick="turnNext()">Halaman Berikutnya ▶</button>
+    <button class="ctrl-btn" id="btn-sound" onclick="toggleAudio()">🔊 Suara: Nyala</button>
+    <button class="ctrl-btn" id="btn-teacher" onclick="toggleTeacherMode()">👨‍🏫 Mode Pengajar</button>
+  </div>
+
+  <!-- 3D Physical Book Structure -->
+  <div class="book-stage" id="bookStage">
+    <div class="book-cover-back"></div>
+    <div class="book-spine-crease"></div>
+
+    <!-- ================= BAB 1: MISTERI MATERIALITAS ================= -->
+    <div class="spread" id="spread-1">
+      <!-- Halaman Kiri: Teori -->
+      <div class="page page-left">
+        <span class="chapter-tag">BAB 1 • FONDASI AUDIT BERBASIS RISIKO</span>
+        <h2>Misteri Angka Penjualan PT NCM</h2>
+        <p>
+          PT Nusantara Citra Manufaktur (NCM) melaporkan laba sebelum pajak sebesar 
+          <strong>Rp 8,95 Miliar</strong>. Namun auditor tidak memeriksa seluruh 12.500 faktur penjualan satu per satu!
+        </p>
+        <p>
+          Auditor menggunakan <strong>Materialitas (SA 320)</strong> sebagai batas toleransi saringan kesalahan. Kesalahan kecil di bawah batas dianggap sepele (*trivial*), tetapi kesalahan besar wajib diperbaiki lewat jurnal penyesuaian (*AJE*).
+        </p>
+        
+        <div class="sticky-note">
+          <strong>📌 Kaidah Matriks Materialitas:</strong>
+          • Planning Materiality (PM) = 5% - 6% dari EBT.<br>
+          • Tolerable Error (TE) = 50% - 75% dari PM.<br>
+          • Trivial Threshold (SUM) = 5% dari TE.
+        </div>
+
+        <div class="page-nav page-nav-left" style="visibility: hidden;">◀ Cover</div>
+      </div>
+
+      <!-- Halaman Kanan: Lab Pop-Up Interaktif -->
+      <div class="page page-right">
+        <span class="chapter-tag">LAB POP-UP INTERAKTIF</span>
+        <h2>Kalkulator Ambang Batas Toleransi</h2>
+
+        <div class="popup-container">
+          <div class="popup-cardboard">
+            <div class="input-group">
+              <label>
+                <span>Persentase Acuan PM:</span>
+                <span id="pm-pct-val" style="color: var(--gold);">5.58 %</span>
+              </label>
+              <input type="range" id="slider-pm" min="3.0" max="8.0" step="0.1" value="5.58" oninput="calcMateriality()">
+            </div>
+            
+            <div class="metric-pill">
+              <span>Planning Materiality (PM):</span>
+              <span id="disp-pm" style="color: #38bdf8;">Rp 500.000.000</span>
+            </div>
+            <div class="metric-pill">
+              <span>Tolerable Error (TE / 60%):</span>
+              <span id="disp-te" style="color: #f87171;">Rp 300.000.000</span>
+            </div>
+            <div class="metric-pill">
+              <span>Batas Sepele (SUM / 5%):</span>
+              <span id="disp-sum" style="color: #4ade80;">Rp 15.000.000</span>
+            </div>
+          </div>
+
+          <!-- Flap Reveal: Menantang Miskonsepsi -->
+          <div class="flap-component" id="flap-ch1" onclick="toggleFlap('flap-ch1')">
+            <div class="flap-header">
+              <span>🎯 TEBAK DULU: Apakah semua salah saji Rp 50 Juta wajib di-AJE?</span>
+              <span class="flap-arrow">▼</span>
+            </div>
+            <div class="flap-content">
+              <strong>TIDAK!</strong> Salah saji Rp 50 Juta berada di atas batas sepele (Rp 15 Juta) namun di bawah Tolerable Error (Rp 300 Juta). 
+              Salah saji ini dicatat terlebih dahulu dalam lembar ringkasan <em>Summary of Unadjusted Misstatements (SUM)</em> untuk diakumulasikan di akhir periode.
+            </div>
+          </div>
+        </div>
+
+        <div class="page-nav page-nav-right" onclick="turnNext()">Bab 2: Dua Arah Detektif ▶</div>
+      </div>
+    </div>
+
+    <!-- ================= BAB 2: DUA ARAH DETEKTIF AUDIT ================= -->
+    <div class="spread hidden" id="spread-2">
+      <!-- Halaman Kiri: Teori -->
+      <div class="page page-left">
+        <span class="chapter-tag">BAB 2 • METODOLOGI ARENS BAB 14</span>
+        <h2>Vouching vs. Tracing: Jangan Salah Arah!</h2>
+        <p>
+          Buku Arens Bab 14 (Gambar 14-4) menegaskan bahwa arah pengujian dokumen menentukan keberhasilan auditor menemukan salah saji.
+        </p>
+        <p>
+          <strong>Vouching (Mundur):</strong> Memeriksa dari Jurnal Penjualan mundur ke Surat Jalan untuk membuktikan transaksi benar-benar terjadi (Asersi <em>Occurrence</em>).
+        </p>
+        <p>
+          <strong>Tracing (Maju):</strong> Memeriksa dari Surat Jalan fisik maju ke Jurnal Penjualan untuk memastikan tidak ada pengiriman barang yang lupa dicatat (Asersi <em>Completeness</em>).
+        </p>
+
+        <div class="sticky-note">
+          <strong>⚠️ Peringatan Fatal:</strong>
+          Jika Anda menguji penjualan fiktif dengan cara <em>tracing</em> (dari gudang ke jurnal), Anda tidak akan pernah menemukannya karena barang fisiknya memang tidak pernah ada di gudang!
+        </div>
+
+        <div class="page-nav page-nav-left" onclick="turnPrev()">◀ Bab 1: Materialitas</div>
+      </div>
+
+      <!-- Halaman Kanan: Lab Pop-Up Interaktif -->
+      <div class="page page-right">
+        <span class="chapter-tag">SIMULATOR KONVEYOR FISIK</span>
+        <h2>Uji Arah Sampel Dokumen PT NCM</h2>
+
+        <div class="popup-container">
+          <div class="popup-cardboard" style="text-align: center;">
+            <div style="display: flex; justify-content: space-around; margin-bottom: 12px;">
+              <button class="ctrl-btn active" id="btn-vouch" onclick="setAuditDirection('vouch')">Uji Vouching (Mundur)</button>
+              <button class="ctrl-btn" id="btn-trace" onclick="setAuditDirection('trace')">Uji Tracing (Maju)</button>
+            </div>
+
+            <!-- Visual Animasi Alur -->
+            <div id="dir-visual" style="background: #0f172a; padding: 14px; border-radius: 6px; color: #fff; font-family: monospace; font-size: 0.8rem; line-height: 1.6;">
+              Jurnal Penjualan ──[Periksa Surat Jalan]──► Gudang Satpam<br>
+              <span style="color: #38bdf8;">Fokus: Menguji Keterjadian (Occurrence)</span>
+            </div>
+          </div>
+
+          <div class="flap-component" id="flap-ch2" onclick="toggleFlap('flap-ch2')">
+            <div class="flap-header">
+              <span>🔍 BEDAH KASUS SI-9915 (Rp 880 Juta)</span>
+              <span class="flap-arrow">▼</span>
+            </div>
+            <div class="flap-content">
+              <strong>Hasil Uji Vouching:</strong> Faktur dicatat 31 Des 2023. Saat ditelusuri ke buku satpam, truk ekspedisi baru keluar gerbang tanggal <strong>4 Januari 2024</strong>!<br>
+              <span style="color: var(--accent-red); font-weight: bold;">Simpulan: Penjualan dicatat prematur (Cutoff Overstatement Rp 880 Juta).</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="page-nav page-nav-right" onclick="turnNext()">Bab 3: Sifon Kasir ▶</div>
+      </div>
+    </div>
+
+    <!-- ================= BAB 3: ANATOMI DEFISIENSI KASIR ================= -->
+    <div class="spread hidden" id="spread-3">
+      <!-- Halaman Kiri: Teori -->
+      <div class="page page-left">
+        <span class="chapter-tag">BAB 3 • PENGENDALIAN INTERNAL (SA 315 / SA 240)</span>
+        <h2>Anatomi Kebocoran: Skema Lapping</h2>
+        <p>
+          Di PT NCM, kasir merangkap 4 fungsi sekaligus: memegang uang fisik, membukukan kartu piutang, mencocokkan rekening koran bank sendiri, dan bisa mencetak memo retur tanpa otorisasi.
+        </p>
+        <p>
+          Perangkapan ini melahirkan praktik <strong>Lapping (Gali Lubang Tutup Lubang)</strong>: setoran Pelanggan A dipakai pribadi, lalu saat Pelanggan B melunasi, uangnya digunakan menutup saldo Pelanggan A.
+        </p>
+
+        <div class="sticky-note">
+          <strong>🛡️ Prinsip Baku COSO:</strong>
+          Fungsi otorisasi, penyimpanan fisik kas (*custody*), dan pencatatan akuntansi (*recording*) wajib dipisahkan secara tegas.
+        </div>
+
+        <div class="page-nav page-nav-left" onclick="turnPrev()">◀ Bab 2: Arah Uji</div>
+      </div>
+
+      <!-- Halaman Kanan: Lab Pop-Up Interaktif -->
+      <div class="page page-right">
+        <span class="chapter-tag">SIMULATOR SIFON KASIR</span>
+        <h2>Rekonstruksi Aliran Dana Gelap</h2>
+
+        <div class="popup-container">
+          <div class="popup-cardboard">
+            <p style="font-size: 0.8rem; font-weight: bold; margin-bottom: 8px;">Pilih Kasus Penyelewengan Kasir:</p>
+            <div style="display: flex; gap: 8px; margin-bottom: 10px;">
+              <button class="ctrl-btn active" id="btn-anom-lap" onclick="showCashierAnomaly('lap')">Skema Lapping</button>
+              <button class="ctrl-btn" id="btn-anom-retur" onclick="showCashierAnomaly('retur')">Retur Fiktif</button>
+            </div>
+
+            <div id="cashier-diag" style="background: #090d16; border-left: 3px solid #ef4444; padding: 10px; font-size: 0.78rem; font-family: monospace; color: #fca5a5; line-height: 1.5;">
+              Uang Distributor X (Rp250 Jt) masuk rekening pribadi kasir.<br>
+              Transfer Distributor Y dipakai menutup piutang X.<br>
+              [Koreksi AJE 05]: (Dr) Piutang Kasir / (Cr) Piutang Y.
+            </div>
+          </div>
+
+          <div class="flap-component" id="flap-ch3" onclick="toggleFlap('flap-ch3')">
+            <div class="flap-header">
+              <span>💡 MENGAPA RETUR FIKTIF CM-088 BISA LOLOS?</span>
+              <span class="flap-arrow">▼</span>
+            </div>
+            <div class="flap-content">
+              Karena sistem PT NCM tidak mengunci penerbitan Memo Kredit dengan Laporan Penerimaan Barang retur gudang. Kasir bebas menerbitkan memo kredit Rp 310 Juta untuk menghapus piutang CV Roda Kencana secara sepihak!
+            </div>
+          </div>
+        </div>
+
+        <div class="page-nav page-nav-right" onclick="turnNext()">Bab 4: Tantangan Akhir ▶</div>
+      </div>
+    </div>
+
+    <!-- ================= BAB 4: TANTANGAN AUDIT AKHIR ================= -->
+    <div class="spread hidden" id="spread-4">
+      <!-- Halaman Kiri: Teori -->
+      <div class="page page-left">
+        <span class="chapter-tag">BAB 4 • PELAPORAN & OPINI AUDIT</span>
+        <h2>Merumuskan Resep Koreksi & Opini</h2>
+        <p>
+          Akumulasi salah saji siklus penjualan PT NCM mencapai <strong>Rp 460 Juta pada Piutang</strong> dan <strong>Rp 210 Juta pada Penjualan Bersih</strong>.
+        </p>
+        <p>
+          Karena angka salah saji ini melampaui *Performance Materiality* (Rp 300 Juta), auditor memberikan pilihan tegas kepada manajemen:
+        </p>
+        <p>
+          1. <strong>Wajar Tanpa Pengecualian (Unmodified):</strong> Jika manajemen membukukan seluruh usulan AJE 01 s.d. AJE 05.<br>
+          2. <strong>Wajar Dengan Pengecualian (Qualified):</strong> Jika manajemen menolak memperbaiki pembukuannya.
+        </p>
+
+        <div class="page-nav page-nav-left" onclick="turnPrev()">◀ Bab 3: Kasir</div>
+      </div>
+
+      <!-- Halaman Kanan: Mini-Game Interaktif -->
+      <div class="page page-right">
+        <span class="chapter-tag">KUIS EVALUASI AUDIT</span>
+        <h2>Uji Pemahaman Detektif Anda</h2>
+
+        <div class="popup-container">
+          <div class="popup-cardboard">
+            <p id="quiz-q" style="font-size: 0.82rem; font-weight: bold; margin-bottom: 10px;">
+              Q: Barang terkirim 28 Des 2023 tapi faktur lupa dicatat hingga tahun 2024. Asersi apa yang dilanggar?
+            </p>
+            <div style="display: flex; flex-direction: column; gap: 6px;">
+              <button class="ctrl-btn" onclick="checkQuiz(1)">A. Keterjadian (Occurrence)</button>
+              <button class="ctrl-btn" onclick="checkQuiz(2)">B. Kelengkapan (Completeness)</button>
+              <button class="ctrl-btn" onclick="checkQuiz(3)">C. Hak dan Kewajiban (Rights)</button>
+            </div>
+            <div id="quiz-feedback" style="margin-top: 10px; font-size: 0.78rem; font-weight: bold; display: none;"></div>
+          </div>
+
+          <div class="metric-pill" style="margin-top: auto; border: 1px solid #334155;">
+            <span>SKOR AUDITOR MUDA:</span>
+            <span id="score-disp" style="color: #facc15;">⭐⭐⭐ (Siap Ujian)</span>
+          </div>
+        </div>
+
+        <div class="page-nav page-nav-right" onclick="goToCover()">Balik ke Awal ↺</div>
+      </div>
+    </div>
+
+  </div>
+
+  <script>
+    let currentSpread = 1;
+    const totalSpreads = 4;
+    let audioMuted = false;
+    let audioCtx = null;
+
+    // Web Audio API: Sintesis Suara Kertas Ruffle Alami
+    function playPaperSound() {
+      if (audioMuted) return;
+      try {
+        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+
+        const bufferSize = audioCtx.sampleRate * 0.12; // 120ms
+        const buffer = audioCtx.createBuffer(1, bufferSize, audioCtx.sampleRate);
+        const data = buffer.getChannelData(0);
+        for (let i = 0; i < bufferSize; i++) {
+          data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (bufferSize * 0.4));
+        }
+
+        const noise = audioCtx.createBufferSource();
+        noise.buffer = buffer;
+
+        const filter = audioCtx.createBiquadFilter();
+        filter.type = 'bandpass';
+        filter.frequency.value = 1200;
+        filter.Q.value = 1.5;
+
+        const gain = audioCtx.createGain();
+        gain.gain.setValueAtTime(0.3, audioCtx.currentTime);
+        gain.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.12);
+
+        noise.connect(filter);
+        filter.connect(gain);
+        gain.connect(audioCtx.destination);
+        noise.start();
+      } catch (e) {
+        console.log("Audio not allowed yet:", e);
+      }
+    }
+
+    function toggleAudio() {
+      audioMuted = !audioMuted;
+      document.getElementById('btn-sound').innerText = audioMuted ? "🔇 Suara: Mati" : "🔊 Suara: Nyala";
+    }
+
+    function toggleTeacherMode() {
+      document.body.classList.toggle('teacher-mode');
+      const isTeacher = document.body.classList.contains('teacher-mode');
+      document.getElementById('btn-teacher').classList.toggle('active', isTeacher);
+    }
+
+    function showSpread(num) {
+      playPaperSound();
+      for (let i = 1; i <= totalSpreads; i++) {
+        const s = document.getElementById(`spread-${i}`);
+        if (s) s.classList.add('hidden');
+      }
+      const active = document.getElementById(`spread-${num}`);
+      if (active) active.classList.remove('hidden');
+      currentSpread = num;
+      document.getElementById('page-indicator').innerText = `Bab ${num} / ${totalSpreads}`;
+    }
+
+    function turnNext() {
+      if (currentSpread < totalSpreads) showSpread(currentSpread + 1);
+    }
+
+    function turnPrev() {
+      if (currentSpread > 1) showSpread(currentSpread - 1);
+    }
+
+    function goToCover() {
+      showSpread(1);
+    }
+
+    function toggleFlap(id) {
+      playPaperSound();
+      const el = document.getElementById(id);
+      if (el) el.classList.toggle('open');
+    }
+
+    // Keyboard navigation
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowRight') turnNext();
+      if (e.key === 'ArrowLeft') turnPrev();
+    });
+
+    // Bab 1: Kalkulasi Materialitas Dinamis
+    function calcMateriality() {
+      const ebt = 8950000000;
+      const pct = parseFloat(document.getElementById('slider-pm').value);
+      document.getElementById('pm-pct-val').innerText = pct.toFixed(2) + " %";
+
+      const pm = Math.round(ebt * (pct / 100));
+      const te = Math.round(pm * 0.60);
+      const sum = Math.round(te * 0.05);
+
+      document.getElementById('disp-pm').innerText = "Rp " + new Intl.NumberFormat('id-ID').format(pm);
+      document.getElementById('disp-te').innerText = "Rp " + new Intl.NumberFormat('id-ID').format(te);
+      document.getElementById('disp-sum').innerText = "Rp " + new Intl.NumberFormat('id-ID').format(sum);
+    }
+
+    // Bab 2: Arah Pengujian
+    function setAuditDirection(dir) {
+      playPaperSound();
+      const v = document.getElementById('dir-visual');
+      const bVouch = document.getElementById('btn-vouch');
+      const bTrace = document.getElementById('btn-trace');
+
+      if (dir === 'vouch') {
+        bVouch.classList.add('active');
+        bTrace.classList.remove('active');
+        v.innerHTML = "Jurnal Penjualan ──[Periksa Surat Jalan]──► Gudang Satpam<br><span style='color: #38bdf8;'>Fokus: Menguji Keterjadian (Occurrence) - Cari Penjualan Fiktif</span>";
+      } else {
+        bTrace.classList.add('active');
+        bVouch.classList.remove('active');
+        v.innerHTML = "Gudang Fisik ──[Periksa Pencatatan Faktur]──► Jurnal Penjualan<br><span style='color: #4ade80;'>Fokus: Menguji Kelengkapan (Completeness) - Cari Penjualan Tercecer</span>";
+      }
+    }
+
+    // Bab 3: Anomali Kasir
+    function showCashierAnomaly(type) {
+      playPaperSound();
+      const bLap = document.getElementById('btn-anom-lap');
+      const bRetur = document.getElementById('btn-anom-retur');
+      const diag = document.getElementById('cashier-diag');
+
+      if (type === 'lap') {
+        bLap.classList.add('active');
+        bRetur.classList.remove('active');
+        diag.innerHTML = "Uang Distributor X (Rp250 Jt) masuk rekening pribadi kasir.<br>Transfer Distributor Y dipakai menutup piutang X.<br><strong>[Koreksi AJE 05]:</strong> (Dr) Piutang Kasir / (Cr) Piutang Y.";
+      } else {
+        bRetur.classList.add('active');
+        bLap.classList.remove('active');
+        diag.innerHTML = "Kasir cetak Memo Kredit CM-088 (Rp310 Jt) tanpa barang fisik masuk gudang.<br><strong>[Koreksi AJE 04]:</strong> (Dr) Piutang Usaha / (Cr) Retur Penjualan.";
+      }
+    }
+
+    // Bab 4: Mini Quiz
+    function checkQuiz(ans) {
+      playPaperSound();
+      const fb = document.getElementById('quiz-feedback');
+      fb.style.display = 'block';
+      if (ans === 2) {
+        fb.style.color = '#16a34a';
+        fb.innerHTML = "✅ TEPAT SEKALI! Fisik barang sah sudah keluar tetapi belum dicatat adalah pelanggaran asersi KELENGKAPAN (Completeness). Dikoreksi lewat AJE 02.";
+      } else {
+        fb.style.color = '#dc2626';
+        fb.innerHTML = "❌ KURANG TEPAT. Karena fisik barangnya nyata-nyata ada dan sah diserahkan, masalahnya bukan di keabsahan (occurrence), melainkan dokumennya belum tuntas dicatat (completeness).";
+      }
+    }
+  </script>
+</body>
+</html>
