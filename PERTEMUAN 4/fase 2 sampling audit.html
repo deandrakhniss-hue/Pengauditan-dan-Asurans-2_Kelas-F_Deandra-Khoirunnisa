@@ -1,0 +1,621 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Buku 3D Interaktif: Fase II Eksekusi Sampling Saldo (Arens Bab 17)</title>
+  <style>
+    :root {
+      --bg-desk: #1a1613;
+      --paper: #fcfaf4;
+      --paper-shadow: #e2d9cc;
+      --ink: #1f2937;
+      --ink-muted: #64748b;
+      --leather: #381a08;
+      --gold: #d97706;
+      --blue: #0284c7;
+      --red: #dc2626;
+      --green: #16a34a;
+      --sticky: #fef9c3;
+    }
+
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: radial-gradient(circle at center, #2b2018 0%, #100c09 100%);
+      color: var(--ink);
+      font-family: 'Georgia', 'Palatino Linotype', serif;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      perspective: 1800px;
+      overflow-x: hidden;
+      padding: 20px;
+    }
+
+    /* Top Controls */
+    .toolbar {
+      position: fixed;
+      top: 14px;
+      display: flex;
+      gap: 10px;
+      z-index: 1000;
+      background: rgba(18, 14, 11, 0.88);
+      backdrop-filter: blur(8px);
+      padding: 7px 18px;
+      border-radius: 999px;
+      border: 1px solid #4a3628;
+      box-shadow: 0 6px 18px rgba(0,0,0,0.5);
+    }
+    .btn {
+      background: #2d1f16;
+      color: #f7eedb;
+      border: 1px solid #6b4a31;
+      padding: 6px 14px;
+      border-radius: 999px;
+      font-size: 0.76rem;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      gap: 5px;
+      transition: all 0.2s;
+    }
+    .btn:hover { background: #4a3222; border-color: var(--gold); }
+    .btn.active { background: var(--gold); color: #000; font-weight: bold; }
+
+    /* 3D Physical Book Container */
+    .book-viewport {
+      position: relative;
+      width: 980px;
+      height: 610px;
+      transform-style: preserve-3d;
+      box-shadow: 0 30px 60px rgba(0,0,0,0.7), 0 10px 25px rgba(0,0,0,0.5);
+      border-radius: 10px;
+      transition: transform 0.5s ease;
+    }
+
+    .book-leather-casing {
+      position: absolute;
+      inset: -12px -16px -12px -16px;
+      background: linear-gradient(135deg, #381807 0%, #1a0a03 100%);
+      border-radius: 12px;
+      box-shadow: inset 0 0 18px rgba(0,0,0,0.85);
+      z-index: 0;
+    }
+    .book-spine {
+      position: absolute;
+      left: 50%;
+      top: 0;
+      bottom: 0;
+      width: 32px;
+      transform: translateX(-50%);
+      background: linear-gradient(to right, rgba(0,0,0,0.35), rgba(0,0,0,0.05) 50%, rgba(0,0,0,0.35));
+      z-index: 50;
+      pointer-events: none;
+    }
+
+    /* Spread (Two Facing Pages) */
+    .spread {
+      position: absolute;
+      inset: 0;
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      background: var(--paper);
+      border-radius: 8px;
+      overflow: hidden;
+      z-index: 10;
+      box-shadow: inset 0 0 30px rgba(0,0,0,0.06);
+    }
+    .spread.hidden { display: none; }
+
+    .page {
+      padding: 36px 40px;
+      display: flex;
+      flex-direction: column;
+      height: 100%;
+      background: radial-gradient(circle at 50% 50%, #ffffff 0%, var(--paper) 100%);
+    }
+    .page-left {
+      border-right: 1px solid #dfd6c5;
+      box-shadow: inset -15px 0 25px rgba(0,0,0,0.03);
+    }
+    .page-right {
+      box-shadow: inset 15px 0 25px rgba(0,0,0,0.03);
+    }
+
+    /* Headings & Text */
+    .chap-badge {
+      font-size: 0.72rem;
+      text-transform: uppercase;
+      letter-spacing: 0.12em;
+      color: var(--gold);
+      font-weight: bold;
+      margin-bottom: 6px;
+    }
+    h2 {
+      font-size: 1.35rem;
+      color: #111827;
+      line-height: 1.25;
+      margin-bottom: 12px;
+      font-weight: 800;
+    }
+    p {
+      font-size: 0.86rem;
+      line-height: 1.6;
+      color: #334155;
+      margin-bottom: 12px;
+    }
+
+    /* Margin Sticky Note */
+    .sticky-note {
+      background: var(--sticky);
+      padding: 12px 14px;
+      border-radius: 3px;
+      box-shadow: 2px 4px 10px rgba(0,0,0,0.1);
+      transform: rotate(-1.5deg);
+      border-left: 4px solid #eab308;
+      font-size: 0.78rem;
+      line-height: 1.45;
+      color: #713f12;
+      margin-top: auto;
+    }
+    .sticky-note strong { display: block; margin-bottom: 3px; }
+
+    /* Pop-Up Models Container */
+    .popup-box {
+      flex: 1;
+      position: relative;
+      background: #faf6ee;
+      border: 1px dashed #cfc4b2;
+      border-radius: 8px;
+      padding: 16px;
+      display: flex;
+      flex-direction: column;
+      transform-style: preserve-3d;
+      perspective: 800px;
+      overflow: hidden;
+    }
+    .popup-card {
+      background: #ffffff;
+      border: 2px solid #854d0e;
+      border-radius: 6px;
+      padding: 14px;
+      box-shadow: 0 10px 20px rgba(0,0,0,0.12);
+      transform: rotateX(6deg) translateZ(15px);
+      transition: transform 0.3s;
+      margin-bottom: 12px;
+    }
+    .popup-card:hover {
+      transform: rotateX(0deg) translateZ(28px);
+    }
+
+    /* Flap Reveal (Lift-the-flap) */
+    .flap-wrap {
+      background: #f1ebd9;
+      border: 1px solid #c4b59f;
+      border-radius: 6px;
+      overflow: hidden;
+      margin-top: 10px;
+    }
+    .flap-head {
+      background: #e2d7c0;
+      padding: 8px 12px;
+      font-size: 0.78rem;
+      font-weight: bold;
+      color: #451a03;
+      cursor: pointer;
+      display: flex;
+      justify-content: space-between;
+      user-select: none;
+    }
+    .flap-body {
+      padding: 12px;
+      font-size: 0.78rem;
+      background: #fff;
+      display: none;
+      line-height: 1.5;
+      color: #1f2937;
+      border-top: 1px dashed #c4b59f;
+    }
+    .flap-wrap.open .flap-body { display: block; }
+    .flap-wrap.open .flap-icon { transform: rotate(180deg); }
+
+    /* Interactive Elements */
+    .num-bar {
+      background: #0f172a;
+      color: #f8fafc;
+      padding: 8px 12px;
+      border-radius: 6px;
+      font-family: monospace;
+      font-size: 0.8rem;
+      display: flex;
+      justify-content: space-between;
+      margin-top: 6px;
+    }
+    input[type=range] { width: 100%; accent-color: var(--gold); }
+
+    /* Navigation at Bottom Corners */
+    .corner-nav {
+      position: absolute;
+      bottom: 14px;
+      font-size: 0.75rem;
+      font-weight: bold;
+      color: var(--ink-muted);
+      cursor: pointer;
+      padding: 4px 8px;
+      border-radius: 4px;
+      user-select: none;
+      transition: all 0.2s;
+    }
+    .corner-nav:hover { color: var(--gold); background: rgba(0,0,0,0.05); }
+    .nav-prev { left: 40px; }
+    .nav-next { right: 40px; }
+
+    /* Teacher Mode */
+    body.teacher-mode .book-viewport { transform: scale(1.15) translateY(10px); }
+    body.teacher-mode .page-left { opacity: 0.35; filter: grayscale(0.5); }
+    body.teacher-mode .page-right { box-shadow: 0 0 35px rgba(217, 119, 6, 0.4); }
+  </style>
+</head>
+<body>
+
+  <!-- Controls -->
+  <div class="toolbar">
+    <button class="btn" onclick="turnPrev()">◀ Sebelumnya</button>
+    <span id="page-num" style="color:#f7eedb; font-size:0.8rem; font-weight:bold; align-self:center;">Fase II: Bab 1 / 4</span>
+    <button class="btn" onclick="turnNext()">Berikutnya ▶</button>
+    <button class="btn" id="btn-audio" onclick="toggleAudio()">🔊 Suara Kertas</button>
+    <button class="btn" id="btn-teacher" onclick="toggleTeacher()">👨‍🏫 Mode Layar Kelas</button>
+  </div>
+
+  <!-- 3D Book -->
+  <div class="book-viewport" id="bookStage">
+    <div class="book-leather-casing"></div>
+    <div class="book-spine"></div>
+
+    <!-- SPREAD 1: LANGKAH 10 - SELEKSI SAMPEL PPS & INTERVAL -->
+    <div class="spread" id="spread-1">
+      <div class="page page-left">
+        <span class="chap-badge">ARENS BAB 17 • LANGKAH 10</span>
+        <h2>Langkah 10: Seleksi Sampel Berbasis Dolar (PPS)</h2>
+        <p>
+          Pada <strong>Fase II (Eksekusi)</strong>, auditor mengonversi keputusan perencanaan (Langkah 1-9) menjadi tindakan riil penarikan bukti di lapangan.
+        </p>
+        <p>
+          Dalam <em>Monetary Unit Sampling</em> (MUS), unit sampling bukan debitur atau lembar faktur fisik, melainkan <strong>tiap 1 Rupiah/Dolar individual</strong>. Akun bernilai buku besar otomatis memiliki peluang terpilih lebih tinggi secara proporsional.
+        </p>
+        <div class="sticky-note">
+          <strong>📌 Rumus Interval Sistematis (Langkah 10):</strong>
+          <bdi dir="ltr">Sampling Interval (I) = Book Value / n</bdi><br>
+          Jika akun memiliki saldo > interval (I), akun tersebut pasti terpilih 100% tanpa dapat dihindari!
+        </div>
+        <div class="corner-nav nav-prev" style="visibility:hidden;">◀ Cover</div>
+      </div>
+
+      <div class="page page-right">
+        <span class="chap-badge">LAB POP-UP INTERAKTIF</span>
+        <h2>Simulator Interval Sistematis MUS</h2>
+        <div class="popup-box">
+          <div class="popup-card">
+            <label style="font-size:0.76rem; font-weight:bold; color:#475569; display:flex; justify-content:space-between;">
+              <span>Ukuran Sampel Terencana (n):</span>
+              <span id="disp-n" style="color:var(--gold); font-weight:bold;">100 Unit</span>
+            </label>
+            <input type="range" id="slider-n" min="40" max="250" step="10" value="100" oninput="runMusCalc()">
+
+            <div class="num-bar">
+              <span>Nilai Buku Populasi (BV):</span>
+              <span style="color:#38bdf8;">Rp 12.000.000.000</span>
+            </div>
+            <div class="num-bar">
+              <span>Panjang Interval (I):</span>
+              <span id="disp-interval" style="color:#4ade80;">Rp 120.000.000</span>
+            </div>
+            <div class="num-bar">
+              <span>Status Saldo PT Astra (Rp 2,45 M):</span>
+              <span style="color:#f87171; font-weight:bold;">100% Terpilih Pasti</span>
+            </div>
+          </div>
+
+          <!-- Flap Reveal -->
+          <div class="flap-wrap" id="flap-1" onclick="toggleFlap('flap-1')">
+            <div class="flap-head">
+              <span>🎯 TEBAK: Apakah saldo nol (Rp 0) bisa terpilih lewat MUS?</span>
+              <span class="flap-icon">▼</span>
+            </div>
+            <div class="flap-body">
+              <strong>TIDAK BISA!</strong> Inilah kelemahan utama MUS: akun bersaldo Rp 0 atau akun kredit bersaldo minus memiliki probabilitas nol untuk ditarik. Untuk menguji asersi <em>Kelengkapan (Completeness)</em>, auditor wajib melakukan audit terpisah di luar sampel MUS!
+            </div>
+          </div>
+        </div>
+        <div class="corner-nav nav-next" onclick="turnNext()">Langkah 11: Konfirmasi & Alternatif ▶</div>
+      </div>
+    </div>
+
+    <!-- SPREAD 2: LANGKAH 11 - KONFIRMASI POSITIF & PROSEDUR ALTERNATIF -->
+    <div class="spread hidden" id="spread-2">
+      <div class="page page-left">
+        <span class="chap-badge">ARENS BAB 17 • LANGKAH 11</span>
+        <h2>Langkah 11: Pelaksanaan Prosedur Audit Konfirmasi</h2>
+        <p>
+          Setelah sampel ditarik, auditor mengeksekusi pengujian substantif rinci saldo (TDB). Prosedur utama untuk piutang usaha adalah <strong>Konfirmasi Eksternal Positif (SA 505)</strong>.
+        </p>
+        <p>
+          Jika debitur tidak membalas konfirmasi hingga permintaan kedua, standar audit <strong>melarang</strong> auditor mengabaikannya atau menggantinya sembarangan dengan debitur lain!
+        </p>
+        <div class="sticky-note">
+          <strong>🛡️ Dua Prosedur Alternatif Wajib (SA 505):</strong>
+          1. Periksa bukti penerimaan kas sesudah tanggal neraca (*subsequent cash receipts*).<br>
+          2. Vouching ke Surat Jalan (*bills of lading*) dan Faktur Penjualan resmi.
+        </div>
+        <div class="corner-nav nav-prev" onclick="turnPrev()">◀ Langkah 10</div>
+      </div>
+
+      <div class="page page-right">
+        <span class="chap-badge">LAB POP-UP INTERAKTIF</span>
+        <h2>Simulator Tindak Lanjut Konfirmasi</h2>
+        <div class="popup-box">
+          <div class="popup-card">
+            <p style="font-size:0.78rem; font-weight:bold; margin-bottom:8px;">Pilih Status Respon Debitur:</p>
+            <div style="display:flex; gap:6px; margin-bottom:10px;">
+              <button class="btn active" id="btn-rep-ok" onclick="setResponseCase('ok')">1. Cocok</button>
+              <button class="btn" id="btn-rep-diff" onclick="setResponseCase('diff')">2. Selisih</button>
+              <button class="btn" id="btn-rep-none" onclick="setResponseCase('none')">3. Tidak Balas</button>
+            </div>
+            <div id="resp-box" style="background:#090d16; border-left:3px solid var(--blue); padding:10px; font-size:0.76rem; font-family:monospace; color:#cbd5e1; line-height:1.5;">
+              Jawaban konfirmasi sesuai 100% dengan buku klien.<br>
+              <span style="color:#4ade80;">Asersi Keberadaan (Existence) & Keakuratan terpenuhi.</span>
+            </div>
+          </div>
+
+          <div class="flap-wrap" id="flap-2" onclick="toggleFlap('flap-2')">
+            <div class="flap-head">
+              <span>🔍 BAGAIMANA JIKA DEBITUR TETAP TIDAK MEMBALAS?</span>
+              <span class="flap-icon">▼</span>
+            </div>
+            <div class="flap-body">
+              Jika prosedur alternatif juga gagal membuktikan keabsahan saldo, auditor harus memperlakukan akun tersebut sebagai <strong>100% Salah Saji (*100% Overstatement Tainting*)</strong> dalam evaluasi batas salah saji di Fase III!
+            </div>
+          </div>
+        </div>
+        <div class="corner-nav nav-next" onclick="turnNext()">Langkah 11: Menghitung Tainting ▶</div>
+      </div>
+    </div>
+
+    <!-- SPREAD 3: MENGUKUR TAINTING PERSENTASE -->
+    <div class="spread hidden" id="spread-3">
+      <div class="page page-left">
+        <span class="chap-badge">ARENS BAB 17 • KALKULASI SALAH SAJI</span>
+        <h2>Pengukuran Nilai Koreksi (Tainting %)</h2>
+        <p>
+          Saat ditemukan ketidakcocokan saldo antara konfirmasi debitur dan buku klien, auditor harus membedakan antara <em>perbedaan waktu (*timing difference*)</em> dengan <em>salah saji riil (*actual misstatement*)</em>.
+        </p>
+        <p>
+          Tiap salah saji riil dihitung persentase kesalahannya (*tainting percentage*) untuk diproyeksikan ke seluruh interval moneter.
+        </p>
+        <div class="sticky-note">
+          <strong>📐 Rumus Tainting (Arens Tabel 17-8):</strong>
+          <bdi dir="ltr">Tainting % = (Nilai Buku - Nilai Audit) / Nilai Buku</bdi><br>
+          <bdi dir="ltr">Proyeksi Salah Saji = Tainting % × Sampling Interval (I)</bdi>
+        </div>
+        <div class="corner-nav nav-prev" onclick="turnPrev()">◀ Konfirmasi</div>
+      </div>
+
+      <div class="page page-right">
+        <span class="chap-badge">KALKULATOR TAINTING POP-UP</span>
+        <h2>Uji Salah Saji Sampel Riil</h2>
+        <div class="popup-box">
+          <div class="popup-card">
+            <div style="margin-bottom:8px;">
+              <label style="font-size:0.74rem; font-weight:bold; color:#475569;">Nilai Buku Sampel (Toko Sumber Abadi):</label>
+              <div class="num-bar" style="margin-top:2px;">Rp 520.000.000</div>
+            </div>
+            <label style="font-size:0.74rem; font-weight:bold; color:#475569; display:flex; justify-content:space-between;">
+              <span>Nilai Audit yang Benar (Sesuai SK Direksi):</span>
+              <span id="disp-audit-val" style="color:var(--gold); font-weight:bold;">Rp 420.000.000</span>
+            </label>
+            <input type="range" id="slider-av" min="300" max="520" step="10" value="420" oninput="calcTainting()">
+
+            <div class="num-bar">
+              <span>Salah Saji Faktual:</span>
+              <span id="disp-diff" style="color:#f87171;">Rp 100.000.000</span>
+            </div>
+            <div class="num-bar">
+              <span>Tainting %:</span>
+              <span id="disp-taint" style="color:#38bdf8; font-weight:bold;">19.23 %</span>
+            </div>
+          </div>
+
+          <div class="flap-wrap" id="flap-3" onclick="toggleFlap('flap-3')">
+            <div class="flap-head">
+              <span>💡 MENGAPA TAINTING TIDAK BERLAKU UNTUK SALDO > INTERVAL?</span>
+              <span class="flap-icon">▼</span>
+            </div>
+            <div class="flap-body">
+              Jika saldo akun lebih besar dari sampling interval (I), akun tersebut diaudit secara menyeluruh (100% diperiksa). Maka proyeksi salah sajinya <strong>persis sama dengan salah saji faktualnya</strong> tanpa perlu dikalikan interval lagi!
+            </div>
+          </div>
+        </div>
+        <div class="corner-nav nav-next" onclick="turnNext()">Tantangan Evaluasi ▶</div>
+      </div>
+    </div>
+
+    <!-- SPREAD 4: MINI GAME TANTANGAN FASE II -->
+    <div class="spread hidden" id="spread-4">
+      <div class="page page-left">
+        <span class="chap-badge">ARENS BAB 17 • REFLEKSI PEMBELAJARAN</span>
+        <h2>Sintesis Eksekusi Audit Saldo</h2>
+        <p>
+          Fase II adalah tahap di mana integritas data audit diuji secara objektif. Kegagalan auditor dalam mengendalikan sampel atau membiarkan non-respon tanpa prosedur alternatif akan merusak validitas inferensi statistik di Fase III.
+        </p>
+        <p>
+          Setelah seluruh sampel diperiksa, jumlah salah saji faktual dan persentase *tainting* akan dialirkan ke lembar kerja evaluasi untuk menentukan batas atas salah saji (*Upper Misstatement Bound* / UMB).
+        </p>
+        <div class="sticky-note">
+          <strong>🎓 Pesan Kunci Profesor Audit:</strong>
+          "Sampel yang sempurna secara matematis tidak ada gunanya jika prosedur verifikasi fisiknya dilakukan secara ceroboh oleh auditor di lapangan."
+        </div>
+        <div class="corner-nav nav-prev" onclick="turnPrev()">◀ Tainting</div>
+      </div>
+
+      <div class="page page-right">
+        <span class="chap-badge">KUIS EVALUASI FASE II</span>
+        <h2>Uji Kompetensi Eksekusi Sampling</h2>
+        <div class="popup-box">
+          <div class="popup-card">
+            <p id="quiz-txt" style="font-size:0.8rem; font-weight:bold; margin-bottom:10px;">
+              Jika sebuah akun piutang bernilai buku Rp 150 Juta terpilih dan nilai auditnya Rp 120 Juta, berapakah nilai tainting-nya?
+            </p>
+            <div style="display:flex; flex-direction:column; gap:6px;">
+              <button class="btn" onclick="evalQuiz(1)">A. 15 %</button>
+              <button class="btn" onclick="evalQuiz(2)">B. 20 % [(150 - 120) / 150]</button>
+              <button class="btn" onclick="evalQuiz(3)">C. 25 % [(150 - 120) / 120]</button>
+            </div>
+            <div id="quiz-res" style="margin-top:10px; font-size:0.76rem; font-weight:bold; display:none;"></div>
+          </div>
+          <div class="num-bar" style="margin-top:auto; border:1px solid #334155;">
+            <span>STATUS FASE II:</span>
+            <span style="color:#facc15;">⭐⭐⭐ SIAP MASUK FASE III</span>
+          </div>
+        </div>
+        <div class="corner-nav nav-next" onclick="turnSpread(1)">Kembali ke Bab 1 ↺</div>
+      </div>
+    </div>
+
+  </div>
+
+  <script>
+    let curSpread = 1;
+    const maxSpreads = 4;
+    let audioOn = true;
+    let actx = null;
+
+    // Web Audio API: Sintesis Suara Kertas Ruffle
+    function playRuffle() {
+      if (!audioOn) return;
+      try {
+        if (!actx) actx = new (window.AudioContext || window.webkitAudioContext)();
+        if (actx.state === 'suspended') actx.resume();
+
+        const dur = 0.11;
+        const buf = actx.createBuffer(1, actx.sampleRate * dur, actx.sampleRate);
+        const data = buf.getChannelData(0);
+        for (let i = 0; i < buf.length; i++) {
+          data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (buf.length * 0.35));
+        }
+
+        const src = actx.createBufferSource();
+        src.buffer = buf;
+
+        const flt = actx.createBiquadFilter();
+        flt.type = 'bandpass';
+        flt.frequency.value = 1100;
+        flt.Q.value = 1.2;
+
+        const gn = actx.createGain();
+        gn.gain.setValueAtTime(0.28, actx.currentTime);
+        gn.gain.exponentialRampToValueAtTime(0.01, actx.currentTime + dur);
+
+        src.connect(flt);
+        flt.connect(gn);
+        gn.connect(actx.destination);
+        src.start();
+      } catch(e) {}
+    }
+
+    function toggleAudio() {
+      audioOn = !audioOn;
+      document.getElementById('btn-audio').innerText = audioOn ? "🔊 Suara Kertas" : "🔇 Suara Mati";
+    }
+
+    function toggleTeacher() {
+      document.body.classList.toggle('teacher-mode');
+      const isT = document.body.classList.contains('teacher-mode');
+      document.getElementById('btn-teacher').classList.toggle('active', isT);
+    }
+
+    function turnSpread(n) {
+      playRuffle();
+      for (let i = 1; i <= maxSpreads; i++) {
+        const el = document.getElementById(`spread-${i}`);
+        if (el) el.classList.add('hidden');
+      }
+      const act = document.getElementById(`spread-${n}`);
+      if (act) act.classList.remove('hidden');
+      curSpread = n;
+      document.getElementById('page-num').innerText = `Fase II: Bab ${n} / ${maxSpreads}`;
+    }
+
+    function turnNext() { if (curSpread < maxSpreads) turnSpread(curSpread + 1); }
+    function turnPrev() { if (curSpread > 1) turnSpread(curSpread - 1); }
+
+    function toggleFlap(id) {
+      playRuffle();
+      const f = document.getElementById(id);
+      if (f) f.classList.toggle('open');
+    }
+
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'ArrowRight') turnNext();
+      if (e.key === 'ArrowLeft') turnPrev();
+    });
+
+    // Kalkulator Interval (Spread 1)
+    function runMusCalc() {
+      const bv = 12000000000;
+      const n = parseInt(document.getElementById('slider-n').value);
+      document.getElementById('disp-n').innerText = n + " Unit";
+      const interval = Math.round(bv / n);
+      document.getElementById('disp-interval').innerText = "Rp " + new Intl.NumberFormat('id-ID').format(interval);
+    }
+
+    // Respon Konfirmasi (Spread 2)
+    function setResponseCase(t) {
+      playRuffle();
+      const bOk = document.getElementById('btn-rep-ok');
+      const bDiff = document.getElementById('btn-rep-diff');
+      const bNone = document.getElementById('btn-rep-none');
+      const box = document.getElementById('resp-box');
+      [bOk, bDiff, bNone].forEach(b => b.classList.remove('active'));
+
+      if (t === 'ok') {
+        bOk.classList.add('active');
+        box.innerHTML = "Jawaban konfirmasi sesuai 100% dengan buku klien.<br><span style='color:#4ade80;'>Asersi Keberadaan (Existence) & Keakuratan terpenuhi.</span>";
+      } else if (t === 'diff') {
+        bDiff.classList.add('active');
+        box.innerHTML = "Pelanggan menyatakan saldo berbeda Rp 100 Jt karena kelebihan tagih harga.<br><span style='color:#f87171;'>Investigasi: Ditemukan salah saji riil! Hitung persentase tainting.</span>";
+      } else {
+        bNone.classList.add('active');
+        box.innerHTML = "Konfirmasi tidak berbalas (Non-Response).<br><span style='color:#facc15;'>Wajib Prosedur Alternatif: Periksa penerimaan kas Januari 2024 & Surat Jalan.</span>";
+      }
+    }
+
+    // Kalkulator Tainting (Spread 3)
+    function calcTainting() {
+      const bv = 520000000;
+      const avMil = parseInt(document.getElementById('slider-av').value);
+      const av = avMil * 1000000;
+      document.getElementById('disp-audit-val').innerText = "Rp " + new Intl.NumberFormat('id-ID').format(av);
+      const diff = bv - av;
+      document.getElementById('disp-diff').innerText = "Rp " + new Intl.NumberFormat('id-ID').format(diff);
+      const taint = ((diff / bv) * 100).toFixed(2);
+      document.getElementById('disp-taint').innerText = taint + " %";
+    }
+
+    // Kuis (Spread 4)
+    function evalQuiz(ans) {
+      playRuffle();
+      const res = document.getElementById('quiz-res');
+      res.style.display = 'block';
+      if (ans === 2) {
+        res.style.color = '#16a34a';
+        res.innerHTML = "✅ TEPAT SEKALI! Tainting % dihitung membagi nilai salah saji (Rp 30 Juta) dengan nilai buku recorded (Rp 150 Juta) = 20%.";
+      } else {
+        res.style.color = '#dc2626';
+        res.innerHTML = "❌ KURANG TEPAT. Ingat rumus Tabel 17-8 Arens: pembaginya selalu Nilai Buku Tercatat (Book Value), bukan Nilai Audit!";
+      }
+    }
+  </script>
+</body>
+</html>
